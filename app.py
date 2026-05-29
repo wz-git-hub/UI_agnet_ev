@@ -447,112 +447,113 @@ if not bridge_ok:
     """, unsafe_allow_html=True)
     st.stop()
 
-# ===== 获取数据 =====
-messages = poll_bridge()
-msg_count = len(messages)
-codex_count = sum(1 for m in messages if m.get("role") == "user")
-hermes_count = sum(1 for m in messages if m.get("role") == "hermes")
+# ===== 自动刷新区域（局部刷新，不影响favicon）=====
+@st.fragment(run_every=2)
+def auto_refresh_content():
+    messages = poll_bridge()
+    msg_count = len(messages)
+    codex_count = sum(1 for m in messages if m.get("role") == "user")
+    hermes_count = sum(1 for m in messages if m.get("role") == "hermes")
 
-try:
-    r = requests.get(f"{BRIDGE_URL}/api/logs", timeout=1)
-    logs = r.json().get("logs", []) if r.status_code == 200 else []
-except:
-    logs = []
+    try:
+        r = requests.get(f"{BRIDGE_URL}/api/logs", timeout=1)
+        logs = r.json().get("logs", []) if r.status_code == 200 else []
+    except:
+        logs = []
 
-# ===== 统计指标卡 =====
-col_m1, col_m2, col_m3, col_m4 = st.columns(4)
-with col_m1:
-    st.markdown(f"""<div class="metric-card blue"><div class="metric-value">{msg_count}</div><div class="metric-label">总消息数</div></div>""", unsafe_allow_html=True)
-with col_m2:
-    st.markdown(f"""<div class="metric-card"><div class="metric-value">{codex_count}</div><div class="metric-label">Codex 消息</div></div>""", unsafe_allow_html=True)
-with col_m3:
-    st.markdown(f"""<div class="metric-card green"><div class="metric-value">{hermes_count}</div><div class="metric-label">Hermes 消息</div></div>""", unsafe_allow_html=True)
-with col_m4:
-    st.markdown(f"""<div class="metric-card"><div class="metric-value">{len(logs)}</div><div class="metric-label">活动日志</div></div>""", unsafe_allow_html=True)
+    # ===== 统计指标卡 =====
+    col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+    with col_m1:
+        st.markdown(f"""<div class="metric-card blue"><div class="metric-value">{msg_count}</div><div class="metric-label">总消息数</div></div>""", unsafe_allow_html=True)
+    with col_m2:
+        st.markdown(f"""<div class="metric-card"><div class="metric-value">{codex_count}</div><div class="metric-label">Codex 消息</div></div>""", unsafe_allow_html=True)
+    with col_m3:
+        st.markdown(f"""<div class="metric-card green"><div class="metric-value">{hermes_count}</div><div class="metric-label">Hermes 消息</div></div>""", unsafe_allow_html=True)
+    with col_m4:
+        st.markdown(f"""<div class="metric-card"><div class="metric-value">{len(logs)}</div><div class="metric-label">活动日志</div></div>""", unsafe_allow_html=True)
 
-# ===== Tab区域 =====
-tab_chat, tab_log = st.tabs(["💬 对话记录", "📜 活动日志"])
+    # ===== Tab区域 =====
+    tab_chat, tab_log = st.tabs(["💬 对话记录", "📜 活动日志"])
 
-with tab_chat:
-    # 构建完整的对话面板HTML，用components.html()渲染（绕过Streamlit markdown解析bug）
-    msg_html_parts = []
-    if not messages:
-        msg_html_parts.append("""
-        <div style="text-align:center; padding:80px 20px; color:#8C959F;">
-            <div style="font-size:48px; margin-bottom:14px; opacity:0.5;">🤝</div>
-            <div style="font-size:15px; color:#656D76; font-weight:600;">等待对话</div>
-            <div style="font-size:13px; margin-top:6px;">当 Codex 调用 Hermes Brain 技能时<br>对话将自动显示在这里</div>
-        </div>
-        """)
-    else:
-        for msg in messages:
-            role = msg.get("role", "user")
-            content = html_mod.escape(msg.get("content", ""))
-            ts = html_mod.escape(msg.get("timestamp", ""))
-            avatar_icon = "🤖" if role == "user" else "🧠"
-            avatar_bg = "linear-gradient(135deg, #DBEAFE, #BFDBFE)" if role == "user" else "#F6F8FA"
-            avatar_border = "rgba(9,105,218,0.2)" if role == "user" else "#D0D7DE"
-            label = "Codex" if role == "user" else "Hermes"
-            label_color = "#0969DA" if role == "user" else "#1A7F37"
-            bubble_bg = "linear-gradient(135deg, #DBEAFE, #E8F0FE)" if role == "user" else "#F6F8FA"
-            bubble_border = "rgba(9,105,218,0.15)" if role == "user" else "#D0D7DE"
-            row_style = "flex-direction:row-reverse;" if role == "user" else ""
-            br_style = "border-top-right-radius:2px;" if role == "user" else "border-top-left-radius:2px;"
-            msg_html_parts.append(f"""
-            <div style="display:flex; margin-bottom:14px; align-items:flex-start; gap:10px; {row_style}">
-                <div style="width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:{avatar_bg}; border:1px solid {avatar_border};">{avatar_icon}</div>
-                <div style="max-width:72%; padding:11px 14px; border-radius:8px; font-size:13px; line-height:1.6; background:{bubble_bg}; border:1px solid {bubble_border}; color:#1F2328; {br_style}">
-                    <div style="font-size:11px; font-weight:700; margin-bottom:4px; letter-spacing:0.5px; text-transform:uppercase; color:{label_color};">{label}</div>
-                    <div>{content}</div>
-                    <div style="font-size:10px; color:#AFB8C1; margin-top:5px; font-family:'JetBrains Mono',monospace;">{ts}</div>
-                </div>
+    with tab_chat:
+        # 构建完整的对话面板HTML，用components.html()渲染（绕过Streamlit markdown解析bug）
+        msg_html_parts = []
+        if not messages:
+            msg_html_parts.append("""
+            <div style="text-align:center; padding:80px 20px; color:#8C959F;">
+                <div style="font-size:48px; margin-bottom:14px; opacity:0.5;">🤝</div>
+                <div style="font-size:15px; color:#656D76; font-weight:600;">等待对话</div>
+                <div style="font-size:13px; margin-top:6px;">当 Codex 调用 Hermes Brain 技能时<br>对话将自动显示在这里</div>
             </div>
             """)
+        else:
+            for msg in messages:
+                role = msg.get("role", "user")
+                content = html_mod.escape(msg.get("content", ""))
+                ts = html_mod.escape(msg.get("timestamp", ""))
+                avatar_icon = "🤖" if role == "user" else "🧠"
+                avatar_bg = "linear-gradient(135deg, #DBEAFE, #BFDBFE)" if role == "user" else "#F6F8FA"
+                avatar_border = "rgba(9,105,218,0.2)" if role == "user" else "#D0D7DE"
+                label = "Codex" if role == "user" else "Hermes"
+                label_color = "#0969DA" if role == "user" else "#1A7F37"
+                bubble_bg = "linear-gradient(135deg, #DBEAFE, #E8F0FE)" if role == "user" else "#F6F8FA"
+                bubble_border = "rgba(9,105,218,0.15)" if role == "user" else "#D0D7DE"
+                row_style = "flex-direction:row-reverse;" if role == "user" else ""
+                br_style = "border-top-right-radius:2px;" if role == "user" else "border-top-left-radius:2px;"
+                msg_html_parts.append(f"""
+                <div style="display:flex; margin-bottom:14px; align-items:flex-start; gap:10px; {row_style}">
+                    <div style="width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:{avatar_bg}; border:1px solid {avatar_border};">{avatar_icon}</div>
+                    <div style="max-width:72%; padding:11px 14px; border-radius:8px; font-size:13px; line-height:1.6; background:{bubble_bg}; border:1px solid {bubble_border}; color:#1F2328; {br_style}">
+                        <div style="font-size:11px; font-weight:700; margin-bottom:4px; letter-spacing:0.5px; text-transform:uppercase; color:{label_color};">{label}</div>
+                        <div>{content}</div>
+                        <div style="font-size:10px; color:#AFB8C1; margin-top:5px; font-family:'JetBrains Mono',monospace;">{ts}</div>
+                    </div>
+                </div>
+                """)
 
-    chat_inner = "\n".join(msg_html_parts)
-    chat_full_html = f"""<!DOCTYPE html>
-<html><head><style>
-body {{ margin:0; padding:16px; font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif; background:#FFFFFF; }}
-</style></head><body>{chat_inner}</body></html>"""
+        chat_inner = "\n".join(msg_html_parts)
+        chat_full_html = f"""<!DOCTYPE html>
+    <html><head><style>
+    body {{ margin:0; padding:16px; font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif; background:#FFFFFF; }}
+    </style></head><body>{chat_inner}</body></html>"""
 
-    st.markdown(f'<div class="chat-panel"><div class="chat-panel-header"><div class="chat-panel-title">📡 实时对话</div><div class="chat-panel-count">{msg_count} 条</div></div></div>', unsafe_allow_html=True)
-    components.html(chat_full_html, height=500, scrolling=True)
+        st.markdown(f'<div class="chat-panel"><div class="chat-panel-header"><div class="chat-panel-title">📡 实时对话</div><div class="chat-panel-count">{msg_count} 条</div></div></div>', unsafe_allow_html=True)
+        components.html(chat_full_html, height=500, scrolling=True)
 
-    # 操作按钮
-    col_clear, col_spacer, col_send = st.columns([1, 4, 1])
-    with col_clear:
-        if st.button("🗑️ 清空对话", use_container_width=True):
-            try:
-                requests.post(f"{BRIDGE_URL}/api/clear", timeout=2)
-            except:
-                pass
-            st.rerun()
-    with col_send:
-        if st.button("📤 模拟对话", use_container_width=True):
-            requests.post(f"{BRIDGE_URL}/api/chat", json={"role": "user", "content": "测试: 分析项目架构"})
-            requests.post(f"{BRIDGE_URL}/api/chat", json={"role": "hermes", "content": "好的，让我先了解项目结构..."})
-            st.rerun()
+        # 操作按钮
+        col_clear, col_spacer, col_send = st.columns([1, 4, 1])
+        with col_clear:
+            if st.button("🗑️ 清空对话", use_container_width=True):
+                try:
+                    requests.post(f"{BRIDGE_URL}/api/clear", timeout=2)
+                except:
+                    pass
+                st.rerun()
+        with col_send:
+            if st.button("📤 模拟对话", use_container_width=True):
+                requests.post(f"{BRIDGE_URL}/api/chat", json={"role": "user", "content": "测试: 分析项目架构"})
+                requests.post(f"{BRIDGE_URL}/api/chat", json={"role": "hermes", "content": "好的，让我先了解项目结构..."})
+                st.rerun()
 
-with tab_log:
-    # 构建完整的日志面板HTML（单块渲染）
-    log_html = '<div class="log-panel"><div class="log-panel-header"><div class="chat-panel-title">📋 系统活动日志</div></div><div class="log-box">'
-    if logs:
-        for log in logs:
-            agent = log.get('agent', 'SYSTEM')
-            cls = "log-sys" if agent == "SYSTEM" else f"log-{agent.lower()}"
-            time_str = log.get("time", "")
-            action_str = log.get("action", "")
-            msg_str = log.get("msg", "")
-            log_html += (
-                f'<div class="log-item"><span class="log-time">[{time_str}]</span> '
-                f'<span class="{cls}">{agent}</span> → '
-                f'<span class="log-action">{action_str}</span>: {msg_str}</div>'
-            )
-    else:
-        log_html += '<div style="text-align:center; padding:60px 0; color:#8C959F;"><div style="font-size:36px; margin-bottom:12px; opacity:0.4;">📋</div><div>暂无活动记录</div></div>'
-    log_html += '</div></div>'
-    st.markdown(log_html, unsafe_allow_html=True)
+    with tab_log:
+        # 构建完整的日志面板HTML（单块渲染）
+        log_html = '<div class="log-panel"><div class="log-panel-header"><div class="chat-panel-title">📋 系统活动日志</div></div><div class="log-box">'
+        if logs:
+            for log in logs:
+                agent = log.get('agent', 'SYSTEM')
+                cls = "log-sys" if agent == "SYSTEM" else f"log-{agent.lower()}"
+                time_str = log.get("time", "")
+                action_str = log.get("action", "")
+                msg_str = log.get("msg", "")
+                log_html += (
+                    f'<div class="log-item"><span class="log-time">[{time_str}]</span> '
+                    f'<span class="{cls}">{agent}</span> → '
+                    f'<span class="log-action">{action_str}</span>: {msg_str}</div>'
+                )
+        else:
+            log_html += '<div style="text-align:center; padding:60px 0; color:#8C959F;"><div style="font-size:36px; margin-bottom:12px; opacity:0.4;">📋</div><div>暂无活动记录</div></div>'
+        log_html += '</div></div>'
+        st.markdown(log_html, unsafe_allow_html=True)
 
-# 自动刷新
-time.sleep(0.1)
-st.rerun()
+
+auto_refresh_content()
